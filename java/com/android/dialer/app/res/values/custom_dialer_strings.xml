@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="incall_flip_to_silence_title">Silenciar al girar</string>
+    <string name="incall_flip_to_silence_summary">Silenciar el timbre de llamada entrante al poner el teléfono boca abajo</string>
+    <string name="call_recording_auto_title">Grabación automática de llamadas</string>
+    <string name="call_recording_auto_summary">Iniciar la grabación automáticamente al contestar una llamada</string>
+</resources>

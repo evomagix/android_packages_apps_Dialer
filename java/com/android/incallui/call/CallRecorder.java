@@ -93,17 +93,14 @@ public class CallRecorder implements CallList.Listener {
   }
 
   public boolean canRecordInCurrentCountry() {
-      if (!isEnabled()) {
-          return false;
-      }
-      if (RECORD_ALLOWED_STATE_BY_COUNTRY.isEmpty()) {
-          loadAllowedStates();
-      }
+      return isEnabled();
+  }
 
-      String currentCountryIso = GeoUtil.getCurrentCountryIso(context);
-      Boolean allowedState = RECORD_ALLOWED_STATE_BY_COUNTRY.get(currentCountryIso);
-
-      return allowedState != null && allowedState;
+  private boolean isAutoRecordEnabled() {
+      if (context == null) return false;
+      android.content.SharedPreferences prefs = context.createDeviceProtectedStorageContext()
+              .getSharedPreferences(context.getPackageName() + "_preferences", Context.MODE_PRIVATE);
+      return prefs.getBoolean("call_recording_auto", false);
   }
 
   private CallRecorder() {
@@ -220,10 +217,15 @@ public class CallRecorder implements CallList.Listener {
 
   @Override
   public void onCallListChange(final CallList callList) {
-    if (!initialized && callList.getActiveCall() != null) {
+    DialerCall activeCall = callList.getActiveCall();
+    if (!initialized && activeCall != null) {
       // we'll come here if this is the first active call
       initialize();
     } else {
+      if (activeCall != null && activeCall.getState() == DialerCallState.ACTIVE
+          && isAutoRecordEnabled() && !isRecording() && service != null) {
+        startRecording(activeCall.getNumber(), activeCall.getCreationTimeMillis());
+      }
       // we can come down this branch to resume a call that was on hold
       CallRecording active = getActiveRecording();
       if (active != null) {

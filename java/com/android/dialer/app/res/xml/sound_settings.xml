@@ -59,6 +59,13 @@
             android:title="@string/incall_enable_dnd_title" />
 
         <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="incall_flip_to_silence"
+            android:summary="@string/incall_flip_to_silence_summary"
+            android:title="@string/incall_flip_to_silence_title" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
             android:key="@string/incall_vibrate_outgoing_key"
             android:title="@string/incall_vibrate_outgoing_title" />
 
@@ -67,6 +74,7 @@
             android:title="@string/incall_vibrate_call_waiting_title" />
 
         <SwitchPreferenceCompat
+            android:defaultValue="true"
             android:key="@string/incall_vibrate_hangup_key"
             android:title="@string/incall_vibrate_hangup_title" />
 
@@ -81,6 +89,13 @@
         android:key="@string/call_recording_category_key"
         android:title="@string/call_recording_category_title"
         app:iconSpaceReserved="false">
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="call_recording_auto"
+            android:summary="@string/call_recording_auto_summary"
+            android:title="@string/call_recording_auto_title"
+            app:iconSpaceReserved="false" />
 
         <ListPreference
             android:defaultValue="0"

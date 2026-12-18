@@ -114,6 +114,54 @@ public class InCallPresenter implements CallList.Listener, AudioModeProvider.Aud
   private ExternalCallNotifier externalCallNotifier;
   private InCallVibrationHandler vibrationHandler;
   private InCallDndHandler dndHandler;
+  private android.hardware.SensorManager flipSensorManager;
+  private boolean wasFaceUpOrVertical = false;
+  private final android.hardware.SensorEventListener flipSilenceListener =
+      new android.hardware.SensorEventListener() {
+        @Override
+        public void onSensorChanged(android.hardware.SensorEvent event) {
+          float z = event.values[2];
+          if (z > -2.0f) {
+            wasFaceUpOrVertical = true;
+          } else if (wasFaceUpOrVertical && z < -7.5f) {
+            wasFaceUpOrVertical = false;
+            if (context != null) {
+              TelecomUtil.silenceRinger(context);
+            }
+            unregisterFlipSilence();
+          }
+        }
+
+        @Override
+        public void onAccuracyChanged(android.hardware.Sensor sensor, int accuracy) {}
+      };
+
+  private void updateFlipSilenceForState(InCallState state) {
+    if (context == null) return;
+    android.content.SharedPreferences prefs = context.createDeviceProtectedStorageContext()
+        .getSharedPreferences(context.getPackageName() + "_preferences", Context.MODE_PRIVATE);
+    if (state == InCallState.INCOMING && prefs.getBoolean("incall_flip_to_silence", true)) {
+      if (flipSensorManager == null) {
+        flipSensorManager = context.getSystemService(android.hardware.SensorManager.class);
+      }
+      android.hardware.Sensor accel = flipSensorManager != null
+          ? flipSensorManager.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER)
+          : null;
+      if (accel != null) {
+        wasFaceUpOrVertical = false;
+        flipSensorManager.registerListener(
+            flipSilenceListener, accel, android.hardware.SensorManager.SENSOR_DELAY_NORMAL);
+      }
+    } else {
+      unregisterFlipSilence();
+    }
+  }
+
+  private void unregisterFlipSilence() {
+    if (flipSensorManager != null) {
+      flipSensorManager.unregisterListener(flipSilenceListener);
+    }
+  }
   private ContactInfoCache contactInfoCache;
   private Context context;
   private CallList callList;
@@ -524,6 +572,8 @@ public class InCallPresenter implements CallList.Listener, AudioModeProvider.Aud
       }
     }
 
+    updateFlipSilenceForState(inCallState);
+
     // Since a call has been added we are no longer waiting for Telecom to send us a call.
     setBoundAndWaitingForOutgoingCall(false, null);
     call.registerCallback(callCallback);
@@ -531,6 +581,7 @@ public class InCallPresenter implements CallList.Listener, AudioModeProvider.Aud
   }
 
   public void onCallRemoved(android.telecom.Call call) {
+    unregisterFlipSilence();
     if (call.getDetails().hasProperty(CallCompat.Details.PROPERTY_IS_EXTERNAL_CALL)) {
       externalCallList.onCallRemoved(call);
     } else {
