@@ -90,8 +90,8 @@ public class InCallVibrationHandler extends Handler implements
     long durationMillis = System.currentTimeMillis() - call.getConnectTimeMillis();
     Log.d(this, "Start outgoing call: duration = " + durationMillis);
 
-    if (prefs.getBoolean(KEY_VIBRATE_OUTGOING, true) && durationMillis < 200) {
-      vibrate(100, 200, 0);
+    if (prefs.getBoolean(KEY_VIBRATE_OUTGOING, true) && durationMillis < 1500) {
+      vibrateOneShot(45);
     }
     if (prefs.getBoolean(KEY_VIBRATE_45SECS, false)) {
       start45SecondVibration(durationMillis);
@@ -119,7 +119,7 @@ public class InCallVibrationHandler extends Handler implements
 
     if (prefs.getBoolean(KEY_VIBRATE_HANGUP, true)
         && !localDisconnect && durationMillis > 500) {
-      vibrate(50, 100, 50);
+      vibrate(35, 65, 35);
     }
     // Stop 45-second vibration
     removeMessages(MSG_VIBRATE_45_SEC);
@@ -139,6 +139,14 @@ public class InCallVibrationHandler extends Handler implements
         timer = 45000 - callDurationMillis;
     }
     sendEmptyMessageDelayed(MSG_VIBRATE_45_SEC, timer);
+  }
+
+  private void vibrateOneShot(int durationMs) {
+    VibrationEffect effect = VibrationEffect.createOneShot(
+            durationMs, VibrationEffect.DEFAULT_AMPLITUDE);
+    VibrationAttributes attributes = VibrationAttributes.createForUsage(
+            VibrationAttributes.USAGE_COMMUNICATION_REQUEST);
+    vibrator.vibrate(effect, attributes);
   }
 
   private void vibrate(int v1, int p1, int v2) {
