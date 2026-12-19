@@ -65,6 +65,7 @@ public class CallRecorder implements CallList.Listener {
   private Context context;
   private boolean initialized = false;
   private ICallRecorderService service = null;
+  private String lastAutoRecordedCallId = null;
 
   private final HashSet<RecordingProgressListener> progressListeners = new HashSet<>();
   private final Handler handler = new Handler(Looper.getMainLooper());
@@ -73,6 +74,7 @@ public class CallRecorder implements CallList.Listener {
     @Override
     public void onServiceConnected(ComponentName name, IBinder service) {
       CallRecorder.this.service = ICallRecorderService.Stub.asInterface(service);
+      maybeStartAutoRecording(CallList.getInstance().getActiveCall());
     }
 
     @Override
@@ -215,6 +217,23 @@ public class CallRecorder implements CallList.Listener {
     // do nothing
   }
 
+  private void maybeStartAutoRecording(DialerCall activeCall) {
+    if (activeCall == null
+        || activeCall.getState() != DialerCallState.ACTIVE
+        || !isAutoRecordEnabled()
+        || service == null
+        || isRecording()) {
+      return;
+    }
+    String callId = activeCall.getId();
+    if (TextUtils.equals(callId, lastAutoRecordedCallId)) {
+      return;
+    }
+    if (startRecording(activeCall.getNumber(), activeCall.getCreationTimeMillis())) {
+      lastAutoRecordedCallId = callId;
+    }
+  }
+
   @Override
   public void onCallListChange(final CallList callList) {
     DialerCall activeCall = callList.getActiveCall();
@@ -222,10 +241,7 @@ public class CallRecorder implements CallList.Listener {
       // we'll come here if this is the first active call
       initialize();
     } else {
-      if (activeCall != null && activeCall.getState() == DialerCallState.ACTIVE
-          && isAutoRecordEnabled() && !isRecording() && service != null) {
-        startRecording(activeCall.getNumber(), activeCall.getCreationTimeMillis());
-      }
+      maybeStartAutoRecording(activeCall);
       // we can come down this branch to resume a call that was on hold
       CallRecording active = getActiveRecording();
       if (active != null) {
@@ -250,6 +266,7 @@ public class CallRecorder implements CallList.Listener {
 
     // tear down the service if there are no more active calls
     if (CallList.getInstance().getActiveCall() == null) {
+      lastAutoRecordedCallId = null;
       uninitialize();
     }
   }

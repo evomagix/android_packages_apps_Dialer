@@ -115,6 +115,7 @@ public class InCallPresenter implements CallList.Listener, AudioModeProvider.Aud
   private InCallVibrationHandler vibrationHandler;
   private InCallDndHandler dndHandler;
   private android.hardware.SensorManager flipSensorManager;
+  private boolean flipSilenceRegistered = false;
   private boolean wasFaceUpOrVertical = false;
   private final android.hardware.SensorEventListener flipSilenceListener =
       new android.hardware.SensorEventListener() {
@@ -141,6 +142,7 @@ public class InCallPresenter implements CallList.Listener, AudioModeProvider.Aud
     android.content.SharedPreferences prefs = context.createDeviceProtectedStorageContext()
         .getSharedPreferences(context.getPackageName() + "_preferences", Context.MODE_PRIVATE);
     if (state == InCallState.INCOMING && prefs.getBoolean("incall_flip_to_silence", true)) {
+      if (flipSilenceRegistered) return;
       if (flipSensorManager == null) {
         flipSensorManager = context.getSystemService(android.hardware.SensorManager.class);
       }
@@ -151,6 +153,7 @@ public class InCallPresenter implements CallList.Listener, AudioModeProvider.Aud
         wasFaceUpOrVertical = false;
         flipSensorManager.registerListener(
             flipSilenceListener, accel, android.hardware.SensorManager.SENSOR_DELAY_NORMAL);
+        flipSilenceRegistered = true;
       }
     } else {
       unregisterFlipSilence();
@@ -158,8 +161,9 @@ public class InCallPresenter implements CallList.Listener, AudioModeProvider.Aud
   }
 
   private void unregisterFlipSilence() {
-    if (flipSensorManager != null) {
+    if (flipSensorManager != null && flipSilenceRegistered) {
       flipSensorManager.unregisterListener(flipSilenceListener);
+      flipSilenceRegistered = false;
     }
   }
   private ContactInfoCache contactInfoCache;
@@ -413,6 +417,7 @@ public class InCallPresenter implements CallList.Listener, AudioModeProvider.Aud
    */
   public void tearDown() {
     LogUtil.d("InCallPresenter.tearDown", "tearDown");
+    unregisterFlipSilence();
     callList.clearOnDisconnect();
 
     serviceConnected = false;
@@ -690,6 +695,7 @@ public class InCallPresenter implements CallList.Listener, AudioModeProvider.Aud
         "InCallPresenter.onCallListChange",
         "Phone switching state: " + oldState + " -> " + newState);
     inCallState = newState;
+    updateFlipSilenceForState(inCallState);
 
     // Foreground call changed
     DialerCall primary = null;
