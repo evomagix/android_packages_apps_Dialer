@@ -26,6 +26,7 @@ import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.provider.Settings;
 import android.telecom.DisconnectCause;
 
 import com.android.incallui.InCallPresenter.InCallState;
@@ -43,12 +44,14 @@ public class InCallVibrationHandler extends Handler implements
   private static final String KEY_VIBRATE_45SECS = "incall_vibrate_45secs";
   private static final String KEY_VIBRATE_HANGUP = "incall_vibrate_hangup";
 
+  private final Context context;
   private final SharedPreferences prefs;
   private final Vibrator vibrator;
   private DialerCall activeCall;
 
   public InCallVibrationHandler(Context context) {
     super(Looper.getMainLooper());
+    this.context = context.getApplicationContext();
     String name = context.getPackageName() + "_preferences";
     prefs = context.createDeviceProtectedStorageContext()
             .getSharedPreferences(name, Context.MODE_PRIVATE);
@@ -90,7 +93,9 @@ public class InCallVibrationHandler extends Handler implements
     long durationMillis = System.currentTimeMillis() - call.getConnectTimeMillis();
     Log.d(this, "Start outgoing call: duration = " + durationMillis);
 
-    if (prefs.getBoolean(KEY_VIBRATE_OUTGOING, true) && durationMillis < 1500) {
+    boolean customConnect = Settings.Secure.getInt(
+        context.getContentResolver(), "custom_incall_vibrate_connect", 1) == 1;
+    if (customConnect && prefs.getBoolean(KEY_VIBRATE_OUTGOING, true) && durationMillis < 1500) {
       vibrateOneShot(45);
     }
     if (prefs.getBoolean(KEY_VIBRATE_45SECS, false)) {
@@ -117,7 +122,9 @@ public class InCallVibrationHandler extends Handler implements
     Log.d(this, "Ending active call: duration = " + durationMillis
         + ", locally disconnected = " + localDisconnect);
 
-    if (prefs.getBoolean(KEY_VIBRATE_HANGUP, true)
+    boolean customHangup = Settings.Secure.getInt(
+        context.getContentResolver(), "custom_incall_vibrate_disconnect", 1) == 1;
+    if (customHangup && prefs.getBoolean(KEY_VIBRATE_HANGUP, true)
         && !localDisconnect && durationMillis > 500) {
       vibrate(35, 65, 35);
     }
